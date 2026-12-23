@@ -1,1 +1,69 @@
-ds
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create --platforms=android --project-name music_studio --org com.ashishkumar .
+      - run: rm -f test/widget_test.dart
+      - run: python3 tool/patch_android.py
+      - run: flutter pub get
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "Add the KEYSTORE_BASE64 secret"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+      - name: Build APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: >
+          flutter build apk --release
+          --build-name=1.0.${{ github.run_number }}
+          --build-number=${{ github.run_number }}
+          --dart-define=BUILD=${{ github.run_number }}
+          --dart-define=REPO=${{ github.repository }}
+      - run: cp build/app/outputs/flutter-apk/app-release.apk myMusic.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: myMusic-Android, path: myMusic.apk }
+      - if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with: { files: myMusic.apk, tag_name: 'v1.0.${{ github.run_number }}' }
+
+  windows:
+    needs: android
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create --platforms=windows --project-name music_studio .
+      - run: Copy-Item tool/icons/windows/app_icon.ico windows/runner/resources/app_icon.ico -Force
+      - run: Remove-Item test/widget_test.dart -ErrorAction SilentlyContinue
+      - name: Name the Windows app myMusic
+        run: |
+          (Get-Content windows/runner/main.cpp) -replace 'L"music_studio"', 'L"myMusic"' | Set-Content windows/runner/main.cpp
+          (Get-Content windows/CMakeLists.txt) -replace 'set\(BINARY_NAME "music_studio"\)', 'set(BINARY_NAME "myMusic")' | Set-Content windows/CMakeLists.txt
+      - run: flutter pub get
+      - run: flutter build windows --release
+        env:
+          CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+      - run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath myMusic-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: myMusic-Windows, path: myMusic-Windows.zip }
+      - if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with: { files: myMusic-Windows.zip, tag_name: 'v1.0.${{ github.run_number }}' }
