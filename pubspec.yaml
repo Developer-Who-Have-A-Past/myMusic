@@ -1,0 +1,29 @@
+name: music_studio
+description: Music player and audio editor for Android and Windows.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  media_kit: ^1.1.11
+  media_kit_libs_audio: ^1.0.7
+  ffmpeg_kit_flutter_new: ^4.4.1
+  file_picker: ">=10.3.10 <11.0.0"
+  permission_handler: ^11.3.1
+  path_provider: ^2.1.4
+  path: ^1.9.0
+  record: ^6.0.0
+  share_plus: ^11.0.0
+  audio_service: ^0.18.15
+  audio_service_win: ^0.0.3
+  url_launcher: ^6.3.0
+  audio_session: ">=0.1.21 <0.3.0"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
